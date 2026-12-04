@@ -24,7 +24,6 @@ export default function App() {
   const [hasOlder, setHasOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [chatLoading, setChatLoading] = useState(true);
-  const [knownOldest, setKnownOldest] = useState<string|null>(null);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -70,7 +69,6 @@ export default function App() {
     let active = true;
     setChatLoading(true);
     olderRef.current = [];
-    setKnownOldest(null);
     setMessages([]);
     const latestQuery = query(ref(db,'chat/messages'), orderByChild('createdAt'), limitToLast(PAGE_SIZE));
     const offMessages = onValue(latestQuery, snap => {
@@ -84,7 +82,7 @@ export default function App() {
       const merged = [...history, ...recent].sort((a,b) => a.createdAt-b.createdAt || a.id.localeCompare(b.id));
       latestRef.current = merged.length ? merged[merged.length-1].createdAt : 0;
       setMessages(merged);
-      setHasOlder(knownOldest !== (merged[0]?.id || null) && (recent.length === PAGE_SIZE || history.length > 0));
+      setHasOlder(recent.length === PAGE_SIZE || history.length > 0);
       setChatLoading(false);
       setError('');
       if (merged.length) void markRead(latestRef.current);
@@ -92,7 +90,7 @@ export default function App() {
     const offUsers = onValue(ref(db,'chat/users'), s => { if(active) setMembers(s.val() || {}); }, e => setError('Помилка завантаження учасників: ' + e.message));
     void update(ref(db,'chat/users/' + user.uid), { nickname, lastReadAt: serverTimestamp(), lastSeen: serverTimestamp() }).catch(e=>setError(e.message));
     return () => { active = false; offMessages(); offUsers(); };
-  }, [user, nickname, markRead, knownOldest]);
+  }, [user, nickname, markRead]);
   useEffect(() => {
     if (!nickname) return;
     const onVisible = () => { if (document.visibilityState === 'visible') void markRead(); };
@@ -155,7 +153,6 @@ export default function App() {
       wantScrollRef.current = false;
       setMessages(prev=>[...next,...prev].sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id)));
       setHasOlder(older.length >= PAGE_SIZE);
-      if (older.length < PAGE_SIZE) setKnownOldest(next[0]?.id || first.id);
       requestAnimationFrame(()=> { if (node) node.scrollTop = node.scrollHeight - oldHeight + node.scrollTop; });
     } catch(e) { setError('Не вдалося завантажити історію: ' + (e as Error).message); }
     finally { setLoadingOlder(false); }
